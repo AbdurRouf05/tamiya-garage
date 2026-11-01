@@ -1,5 +1,5 @@
-"""Bungkus GLB menjadi file JS (base64) supaya index.html bisa dibuka langsung tanpa server.
-Browser memblokir fetch() dari file://, tapi <script src> tetap jalan.
+"""Bungkus GLB menjadi file JS (base64) yang mengisi window.MODELS.
+index.html memuatnya lewat <script src> sebelum modul game di src/ berjalan.
 
 python tools/glb_to_js.py models/web/super1.glb super1   ->  models/web/super1.js
 """

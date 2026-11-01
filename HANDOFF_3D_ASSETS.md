@@ -1,17 +1,17 @@
 # Handoff: Sistem & Katalog Model 3D Garasi Mini 4WD
 
-Dokumen ini disusun sebagai panduan teknis bagi AI lain (Claude / asisten pengembang) atau developer untuk memahami seluruh infrastruktur model 3D, metodologi reverse-engineering CAD SolidWorks, spesifikasi koordinat simulator, dan panduan integrasi ke dalam game (`index.html`).
+Dokumen ini disusun sebagai panduan teknis bagi AI lain (Claude / asisten pengembang) atau developer untuk memahami seluruh infrastruktur model 3D, metodologi reverse-engineering CAD SolidWorks, spesifikasi koordinat simulator, dan panduan integrasi ke dalam game (`index.html` + modul `src/`).
 
 ---
 
 ## 1. Prinsip & Batasan Kerja
 1. **Pemisahan Tugas (Separation of Concerns)**:
    - Seluruh pekerjaan aset 3D berada di `models/web/` (output produksi), `models/work/` (intermediate), dan `tools/` (skrip otomasi).
-   - File permainan `index.html` sengaja **tidak dimodifikasi** untuk mencegah konflik ketika AI lain (Claude) bekerja secara bersamaan di workspace yang sama.
+   - File permainan (`index.html`, `src/`) sengaja **tidak dimodifikasi** untuk mencegah konflik ketika AI lain (Claude) bekerja secara bersamaan di workspace yang sama.
    - Folder `models/source/` bersifat **READ-ONLY** (arsip asli tidak boleh diubah).
 2. **Standar Ekspor Web**:
    - Format wajib: **GLB dengan Draco Mesh Compression** (level 6, quant 14/10) untuk ukuran file minimal dan loading instan.
-   - Setiap file `.glb` wajib memiliki pasangan `.js` (Base64) melalui `tools/glb_to_js.py` agar game dapat dijalankan langsung melalui protokol `file://` tanpa server lokal.
+   - Setiap file `.glb` wajib memiliki pasangan `.js` (Base64) melalui `tools/glb_to_js.py`; file itu mengisi `window.MODELS` dan dimuat `index.html` lewat `<script>`. Game sendiri perlu server lokal (`mulai.bat`) karena memakai modul ES.
 
 ---
 
@@ -106,6 +106,9 @@ Jika perlu mengubah atau membuat ulang aset, jalankan skrip Python melalui Blend
 ---
 
 ## 6. Panduan Integrasi ke Permainan (`index.html`)
+
+> Sejak refactor modular (1 Nov 2026): tag `<script>` model tetap di `index.html`, tetapi pendaftaran `MODEL_GEO` ada di
+> `src/core/models.js`, data part dan titik pasang di `src/data/catalog.js`, dan perakitan di `src/car/build.js`.
 
 Bagi AI / developer yang akan mengintegrasikan part-part baru ini ke `index.html`:
 

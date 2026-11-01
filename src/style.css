@@ -1,0 +1,104 @@
+:root { --panel:#0d1626e8; --panel2:#132036; --text:#eef2f8; --muted:#8b98ad; --accent:#e8423f; --blue:#4a8cff; --line:#24344f; --ok:#3ecf72; --warn:#ffb020; --bad:#ff5a4f; }
+* { box-sizing:border-box; }
+html,body { margin:0; height:100%; background:#1a1612; color:var(--text); font-family:Inter,system-ui,sans-serif; overflow:hidden; }
+#app { position:fixed; inset:0; }
+.display { font-family:"Russo One",Inter,sans-serif; font-style:italic; letter-spacing:.5px; }
+button { background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:4px; padding:9px 14px; font:600 12px Inter,sans-serif; letter-spacing:1px; text-transform:uppercase; cursor:pointer; }
+button:hover { border-color:var(--blue); }
+button.on { background:var(--blue); border-color:var(--blue); }
+button:disabled { opacity:.4; cursor:not-allowed; }
+
+#brand { position:fixed; top:20px; left:24px; pointer-events:none; text-shadow:0 2px 12px #000a; }
+#brand h1 { margin:0; font-size:30px; }
+#brand h1 span { color:var(--accent); }
+#brand p { margin:2px 0 0; font-size:11px; letter-spacing:3px; font-weight:800; color:#cfd6e2; }
+
+#garage { position:fixed; top:90px; left:20px; bottom:178px; width:320px; background:var(--panel); border:1px solid var(--line); border-top:2px solid var(--blue); display:flex; flex-direction:column; backdrop-filter:blur(10px); }
+#status { margin:12px 12px 4px; padding:10px 12px; font-size:12.5px; line-height:1.45; border-left:3px solid; }
+#status.ok { background:#3ecf7218; border-color:var(--ok); }
+#status.bad { background:#ff5a4f18; border-color:var(--bad); }
+#status b { display:block; margin-bottom:2px; letter-spacing:.5px; }
+#status ul { margin:4px 0 0; padding-left:16px; }
+#status li.w { color:#ffd27a; }
+#slots { overflow:auto; padding:2px 12px 12px; flex:1; }
+.slot { margin:9px 0; }
+.slot label { display:flex; justify-content:space-between; font-size:10.5px; font-weight:800; text-transform:uppercase; letter-spacing:1.5px; color:var(--muted); margin:0 1px 4px; }
+.slot label .st { letter-spacing:0; }
+select { width:100%; background:var(--panel2); color:var(--text); border:1px solid var(--line); border-radius:3px; padding:8px; font:13px Inter,sans-serif; }
+select.bad { border-color:var(--bad); } select.warn { border-color:var(--warn); }
+option.x { color:#ff8a80; }
+.desc { font-size:11.5px; color:#a5b1c4; margin:4px 1px 0; line-height:1.4; }
+
+#side { position:fixed; top:90px; right:20px; width:290px; background:var(--panel); border:1px solid var(--line); border-top:2px solid var(--blue); padding:16px; backdrop-filter:blur(10px); }
+#side .who { display:flex; justify-content:space-between; font-size:11px; font-weight:800; letter-spacing:2px; color:var(--muted); }
+#side h2 { margin:6px 0 2px; font-size:26px; line-height:1.05; }
+#side .tag { font-size:12.5px; color:#c3cbd8; margin-bottom:12px; }
+.stat { display:grid; grid-template-columns:118px 1fr 34px; align-items:center; gap:8px; font-size:11.5px; font-weight:600; letter-spacing:.8px; text-transform:uppercase; margin:7px 0; }
+.bar { height:4px; background:#24344f; }
+.bar i { display:block; height:100%; background:var(--blue); transition:width .45s; }
+.stat span:last-child { text-align:right; font-weight:800; }
+#side hr { border:0; border-top:1px solid var(--line); margin:12px 0; }
+#side .btns { display:grid; gap:6px; }
+#pov { display:flex; flex-wrap:wrap; gap:4px; margin-top:8px; }
+#pov button { padding:6px 8px; font-size:10.5px; flex:1 0 28%; }
+
+#presets { position:fixed; left:20px; right:330px; bottom:20px; display:grid; grid-template-columns:repeat(4,1fr); gap:10px; }
+.card { background:var(--panel); border:1px solid var(--line); padding:10px 14px; cursor:pointer; position:relative; overflow:hidden; min-height:120px; }
+.card:hover { border-color:#3b5a8c; }
+.card.on { border-color:var(--blue); box-shadow:inset 0 0 0 1px var(--blue); }
+.card .n { font-size:11px; font-weight:800; color:var(--muted); font-style:italic; }
+.card canvas { display:block; margin:2px auto 0; }
+.card h4 { margin:2px 0 0; font-size:14px; letter-spacing:1px; }
+.card p { margin:1px 0 0; font-size:11px; color:var(--muted); letter-spacing:1px; text-transform:uppercase; }
+
+#info { position:fixed; left:360px; top:90px; width:270px; background:var(--panel); border:1px solid var(--line); border-left:3px solid var(--blue); padding:11px 13px; display:none; }
+#info h3 { margin:0 0 4px; font-size:12px; letter-spacing:1.5px; text-transform:uppercase; color:#8fb4ff; }
+#info p { margin:0; font-size:12.5px; color:#d3d9e4; line-height:1.5; }
+#hint { position:fixed; bottom:170px; left:calc(50% - 5px); transform:translateX(-50%); font-size:11px; font-weight:800; letter-spacing:2px; color:#fff; text-shadow:0 1px 6px #000; pointer-events:none; white-space:nowrap; }
+/* Catatan part: berjajar di samping mobil, dihubungkan garis penunjuk */
+#callouts { position:fixed; inset:0; width:100%; height:100%; pointer-events:none; }
+.note { position:fixed; pointer-events:none; padding:4px 9px 5px; background:#fff6c2; color:#2b240c; border-left:3px solid #e8a800; box-shadow:0 3px 10px #0006; font-size:11.5px; font-weight:800; letter-spacing:.3px; white-space:nowrap; transform:translateY(-50%) rotate(-.6deg); opacity:0; transition:opacity .25s; }
+.note small { display:block; font-size:10.5px; font-weight:400; color:#5e5226; }
+#modes { position:fixed; top:24px; left:50%; transform:translateX(-50%); display:flex; }
+#modes button { border-radius:0; margin-left:-1px; padding:9px 18px; }
+#hud { position:fixed; top:84px; left:50%; transform:translateX(-50%); display:none; gap:6px; }
+.hb { background:var(--panel); border:1px solid var(--line); border-top:2px solid var(--accent); padding:8px 16px; min-width:110px; text-align:center; }
+.hb span { display:block; font-size:10px; font-weight:800; letter-spacing:2px; color:var(--muted); }
+.hb b { font:400 26px "Russo One",sans-serif; font-style:italic; }
+#trackCtl { position:fixed; bottom:24px; left:50%; transform:translateX(-50%); display:none; gap:8px; }
+#trackCtl button { padding:12px 22px; font-size:13px; }
+#btnRace { background:var(--accent); border-color:var(--accent); }
+#toast { position:fixed; top:170px; left:50%; transform:translateX(-50%); padding:10px 18px; background:#000c; border-left:3px solid var(--accent); font-weight:600; font-size:14px; opacity:0; transition:opacity .3s; pointer-events:none; text-align:center; max-width:520px; }
+body.track #garage, body.track #presets, body.track #hint, body.track #info, body.track #side .btns, body.track #pov { display:none !important; }
+body.track #hud, body.track #trackCtl { display:flex; }
+body.studio #brand p, body.studio #note { color:#0008; text-shadow:none; }
+body.studio #brand h1 { text-shadow:none; color:#111; }
+body.studio #hint { color:#0009; text-shadow:none; }
+/* Sembunyikan UI per panel */
+.ui-hidden { display:none !important; }
+.hidebtn { position:absolute; top:-9px; right:-9px; width:20px; height:20px; padding:0; border-radius:50%; font-size:13px; line-height:18px; text-align:center; letter-spacing:0; pointer-events:auto; opacity:.55; z-index:5; }
+.hidebtn:hover { opacity:1; background:var(--accent); border-color:var(--accent); }
+#brand, #modes, #hint, #note { position:fixed; }
+#uiDock { position:fixed; top:24px; right:20px; z-index:20; }
+#uiDock > button { padding:8px 12px; }
+#uiMenu { position:absolute; top:40px; right:0; width:230px; background:var(--panel); border:1px solid var(--line); border-top:2px solid var(--blue); padding:10px; display:none; }
+#uiMenu.open { display:block; }
+#uiMenu label { display:flex; gap:8px; align-items:center; font-size:12.5px; padding:5px 4px; cursor:pointer; }
+#uiMenu .row { display:flex; gap:6px; margin-top:8px; }
+#uiMenu .row button { flex:1; padding:7px 6px; font-size:10.5px; }
+#uiMenu small { display:block; color:var(--muted); font-size:10.5px; margin-top:8px; }
+#manualBar { position:fixed; bottom:170px; left:50%; transform:translateX(-50%); padding:7px 14px; background:#fff6c2; color:#2b240c; border-left:3px solid #e8a800; font-size:12px; font-weight:800; letter-spacing:1px; white-space:nowrap; opacity:0; transition:opacity .25s; pointer-events:none; box-shadow:0 3px 10px #0006; }
+#driveHud, #driveHint { position:fixed; left:50%; transform:translateX(-50%); display:none; pointer-events:none; }
+#driveHud { top:84px; padding:6px 18px; background:var(--panel); border-top:2px solid var(--accent); font-size:11px; font-weight:800; letter-spacing:2px; }
+#driveHud b { font:400 30px "Russo One",sans-serif; font-style:italic; margin-right:6px; }
+#driveHud i { margin-left:12px; color:var(--warn); font-style:normal; }
+#driveHint { bottom:170px; font-size:11px; font-weight:800; letter-spacing:2px; color:#000a; white-space:nowrap; }
+body.studio #driveHint { display:block; }
+body.studio #hint { display:none; }
+body.driving #driveHud { display:block; }
+body.driving #garage, body.driving #presets, body.driving #info { display:none !important; }
+#note { position:fixed; bottom:4px; left:24px; right:24px; font-size:9px; letter-spacing:1px; color:#ffffff77; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+@media (max-width:1100px) { #presets { grid-template-columns:repeat(2,1fr); } #garage { bottom:300px; } #hint { bottom:290px; } }
+@media (max-width:800px) { #side, #info, #hint { display:none !important; } #garage { top:auto; height:40%; bottom:12px; width:auto; right:12px; } #presets { display:none; } }
+#fileWarn { position:fixed; inset:0; z-index:99; display:flex; flex-direction:column; justify-content:center; align-items:center; gap:10px; padding:40px; background:#1a1612f2; color:var(--text); font-size:18px; line-height:1.6; text-align:center; }
+#fileWarn[hidden] { display:none; }

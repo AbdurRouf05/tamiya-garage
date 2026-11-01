@@ -1,4 +1,4 @@
-// Dipakai dari konsol (index.html?debug): const m = await import('/tools/integrate/dump_scene.mjs'); await m.dump('nama')
+// Dipakai dari konsol (http://localhost:8765/?debug): const m = await import('/tools/integrate/dump_scene.mjs'); await m.dump('nama')
 // Mengirim semua mesh mobil (posisi terpasang, koordinat lokal mobil) ke dev_server.py -> models/work/dump_nama.bin
 export async function dump(name = 'scene') {
   const { THREE, car, parts } = window.__g;

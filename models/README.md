@@ -68,7 +68,8 @@ baterai, bearing) berada di satu rangka rakitan yang tergeser **T0 = (+0,977; +1
 memindahkan sasis ke titik nol XY. Bukti: lubang sekrup bumper belakang tepat di lubang lantai sasis, bearing tepat di
 ceruknya, dan tembusan voxel ke sasis turun dari 383/72/21/42 mm³ menjadi ≤ 4 mm³. Penahan baterai dinaikkan 2,5 mm
 lagi supaya talinya bertumpu di atas baterai AA yang duduk di lantai bay (di T0 tali memotong baterai 2,5 mm).
-File `.js` adalah GLB dalam base64, supaya `index.html` tetap bisa dibuka langsung tanpa server.
+File `.js` adalah GLB dalam base64 yang mengisi `window.MODELS`; `index.html` memuatnya lewat `<script>` sebelum modul game
+di `src/` berjalan. Game sendiri perlu server lokal (`mulai.bat`) karena modul ES diblokir di `file://`.
 
 ## Kewajiban atribusi
 - CC BY / BY-SA / BY-NC mewajibkan nama pembuat dicantumkan. Tampilkan kredit di halaman simulator.
