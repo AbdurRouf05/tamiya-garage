@@ -166,6 +166,24 @@
 <script src="models/web/body-aero.js"></script>
 <script src="models/web/body-magnum.js"></script>
 <script src="models/web/fa130.js"></script>
+<script src="models/web/fa130-pro.js"></script>
+<script src="models/web/wheel-cyclone.js"></script>
+<script src="models/web/wheel-3spoke.js"></script>
+<script src="models/web/wheel-6spoke.js"></script>
+<script src="models/web/roller-13mm.js"></script>
+<script src="models/web/roller-19mm.js"></script>
+<script src="models/web/plate-frp-front.js"></script>
+<script src="models/web/plate-frp-rear.js"></script>
+<script src="models/web/axle-wheel.js"></script>
+<script src="models/web/axle-propeller.js"></script>
+<script src="models/web/gear-pinion.js"></script>
+<script src="models/web/gear-counter.js"></script>
+<script src="models/web/gear-spur.js"></script>
+<script src="models/web/battery-aa.js"></script>
+<script src="models/web/terminals.js"></script>
+<script src="models/web/mass-damper.js"></script>
+<script src="models/web/sliding-spoiler.js"></script>
+<script src="models/web/rc-tt01.js"></script>
 
 <script type="module">
 import * as THREE from 'three';
@@ -1906,7 +1924,7 @@ addEventListener('keydown', e => {
 applyUi();
 
 // Alat ukur performa: buka index.html?debug lalu pakai window.__g di konsol
-if (location.search.includes('debug')) window.__g = { THREE, renderer, scene, camera, controls, car, get parts() { return parts; } };
+if (location.search.includes('debug')) window.__g = { THREE, renderer, scene, camera, controls, car, MODEL_GEO, buildCar, get parts() { return parts; } };
 
 // Simpanan lama bisa berisi id part yang sudah tidak ada; kembalikan ke preset 1 bila begitu
 if (!SLOT_KEYS.every(k => opt(k, config[k]))) { config = { ...PRESETS[0].cfg }; livery = { ...PRESETS[0].liv }; presetIdx = 0; }
