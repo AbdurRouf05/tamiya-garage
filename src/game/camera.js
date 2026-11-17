@@ -25,7 +25,8 @@ for (const [name, pos] of Object.entries(POVS)) {
   povEl.appendChild(b);
 }
 controls.addEventListener('start', () => { state.camGoal = null; });
-controls.addEventListener('change', () => { if (state.floorHidden && camera.position.y > 0.5) { state.floorHidden = false; applyEnv(); } });
+// Lantai muncul lagi hanya saat user sendiri memutar kamera ke atas, bukan selama kamera masih meluncur ke POV Bawah
+controls.addEventListener('change', () => { if (state.floorHidden && !(state.camGoal && state.camGoal.y < 0) && camera.position.y > 0.5) { state.floorHidden = false; applyEnv(); } });
 export const CAMS = ['Kejar', 'TV', 'Onboard', 'Atas'];
 // Kamera balap: kejar (halus, FOV melebar saat kencang), kamera TV pinggir trek, onboard, atau bebas dari atas
 const TV_POSTS = [[-70, 20, 72], [70, 20, 72], [70, 22, -72], [-70, 22, -72], [0, 30, -84], [0, 26, 84]].map(p => new THREE.Vector3(...p));

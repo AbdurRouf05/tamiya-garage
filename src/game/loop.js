@@ -72,7 +72,7 @@ export function frame() {
       wheelSpinners.forEach(w => w.rotation.z -= 14 * state.motorSpeed * power * (4 / P.gear.ratio) * dt);
       car.position.y = GROUND + Math.sin(clock.elapsedTime * 60) * 0.02 * state.motorSpeed;
     }
-    rpm = state.motorSpeed * power;
+    rpm = state.motorSpeed;   // fraksi putaran bebas; kelas dinamo diterapkan di sound.js
     vol = state.motorSpeed;
     if (state.mode === 'studio') { turn.rotation.y += dt * 0.25; car.rotation.y = turn.rotation.y; }
   }
