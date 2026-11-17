@@ -2,18 +2,17 @@
 // MODE: GARASI / STUDIO / LINTASAN
 // =====================================================================
 import * as THREE from 'three';
-import { btnExplode, btnSpin, btnRace } from '../ui/dom.js';
+import { btnExplode, btnSpin } from '../ui/dom.js';
 import { toast } from '../ui/toast.js';
 import { state } from '../state.js';
-import { camera, controls } from '../core/scene.js';
+import { scene, camera, controls, key } from '../core/scene.js';
 import { turn } from '../world/studio.js';
-import { TR } from '../world/track.js';
 import { car, parts } from '../car/build.js';
 import { toggleMotor } from '../audio/sound.js';
 import { applyEnv, setFov, resetCar } from './env.js';
 import { clearSkids } from './fx.js';
 import { POVS, CAMS } from './camera.js';
-import { race, placeCar } from './race.js';
+import { race, resetRace, placeCar, topView } from './race.js';
 import { stopDrive } from './drive.js';
 
 function setMode(m) {
@@ -25,8 +24,7 @@ function setMode(m) {
   parts.forEach(p => p.exT = 0);
   btnExplode.classList.remove('on');
   if (state.motorOn) toggleMotor();
-  Object.assign(race, { on:false, crash:null, v:0, s:TR.straight / 2, dist:0, lap:0, lapT:0, slip:0, side:0 });
-  btnRace.textContent = 'Mulai Balap';
+  resetRace();
   stopDrive(false);
   clearSkids();
   turn.rotation.y = 0;
@@ -35,12 +33,18 @@ function setMode(m) {
   setFov(36);
   if (m === 'lintasan') {
     placeCar();
-    state.camYaw = car.rotation.y;
+    state.camYaw = race.yaw;
     controls.enabled = CAMS[state.camMode] === 'Atas';
-    camera.position.set(-20, 20, TR.r + 50);
-    if (controls.enabled) { controls.target.set(0, 0, 0); camera.position.set(0, 120, 90); }
+    // Lintasan jauh lebih luas dari meja: kabut, jarak pandang, dan zoom kamera bebas diperbesar
+    scene.fog.near = 160; scene.fog.far = 650; camera.far = 1400; camera.updateProjectionMatrix();
+    controls.maxDistance = 600;
+    camera.position.set(car.position.x - 30, car.position.y + 20, car.position.z + 40);
+    if (controls.enabled) topView();
   } else {
     resetCar();
+    scene.fog.near = 45; scene.fog.far = 110; camera.far = 300; camera.updateProjectionMatrix();
+    controls.maxDistance = 70;
+    key.position.set(14, 26, 12); key.target.position.set(0, 0, 0); key.target.updateMatrixWorld();
     controls.enabled = true;
     controls.target.set(0, 3, 0);
     state.camGoal = new THREE.Vector3(...POVS['3/4']);

@@ -47,7 +47,7 @@ export function frame() {
     screech = race.slip;
     wheelSpinners.forEach(w => w.rotation.z -= race.v / P.wheel.r * dt);
     if (trackAt(race.s).curve) spinners.forEach(([o, axis]) => { if (axis === 'y') o.rotation.y += race.v * 0.3 * dt; });
-    $('hLap').textContent = race.lap;
+    $('hLap').textContent = `${race.lap} · J${race.lane + 1}`;
     $('hTime').textContent = race.lapT.toFixed(2);
     $('hBest').textContent = race.best === null ? '—' : race.best.toFixed(2);
     $('hSpd').textContent = Math.round(race.v * 0.8);
