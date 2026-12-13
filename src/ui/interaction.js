@@ -32,10 +32,13 @@ function requires(p) {
   const main = parts[0];
   if (p === main) return [];
   const by = pred => parts.filter(q => q !== p && pred(q));
-  if (p.slot === 'body') return by(() => true);
+  // Spoiler duduk di atas body, jadi dipasang paling akhir
+  if (p.slot === 'body') return by(q => q.name !== 'Sliding Spoiler');
+  if (p.name === 'Sliding Spoiler') return by(() => true);
   const req = [main];
   if (p.slot === 'wheel') req.push(...by(q => /^As |^Bearing/.test(q.name)));
   if (p.slot === 'roller') { const end = p.name.includes('Depan') ? 'Depan' : 'Belakang'; req.push(...by(q => q.slot === 'plate' && q.name.endsWith(end))); }
+  if (p.name.startsWith('Mass Damper')) req.push(...by(q => q.slot === 'plate' && q.name.endsWith('Belakang')));
   if (p.slot === 'motor') req.push(...by(q => q.name === 'Dudukan Dinamo'));
   if (p.slot === 'gear') req.push(...by(q => q.slot === 'motor'));
   if (p.name === 'Gear Cover') req.push(...by(q => q.slot === 'gear' || q.slot === 'motor'));

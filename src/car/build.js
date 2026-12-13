@@ -15,6 +15,32 @@ car.position.y = GROUND;
 car.rotation.order = 'YXZ'; // putar arah hadap dulu, baru miring (body roll)
 scene.add(car);
 export let parts = [], spinners = [], wheelSpinners = [], bodyMats = [];
+// Velg yang lubang asnya lebih kecil dari as (r 0,136): verteks lubang didorong keluar ke rMin (sumbu model = Y)
+const boreCache = new Map();
+function boredRim(geo, rMin) {
+  const key = geo.uuid + rMin;
+  if (!boreCache.has(key)) {
+    const g = geo.clone(), p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), z = p.getZ(i), r = Math.hypot(x, z);
+      if (r > 0.01 && r < rMin) { p.setX(i, x * rMin / r); p.setZ(i, z * rMin / r); }
+    }
+    g.computeBoundingBox();
+    boreCache.set(key, g);
+  }
+  return boreCache.get(key);
+}
+// Model plate FRP terbaring di bidang XY model (tebal di Z): x model -> -z mobil, y model -> -x mobil, z model -> y mobil
+const PLATE_Q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(
+  new THREE.Vector3(0, 0, -1), new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, 1, 0)));
+// Terminal baterai (rangka model: sumbu baterai = y, jarak antarbaterai = x, atas = z) -> x model ke z mobil,
+// y model ke x mobil, z model ke y mobil; tiap sumbu boleh diskalakan sendiri
+function remap(geo, [sx, sy, sz], [tx, ty, tz], [ox, oz]) {
+  const g = geo.clone();
+  g.applyMatrix4(new THREE.Matrix4().set(0, sy, 0, tx - sy * 0, 0, 0, sz, ty - sz * oz, sx, 0, 0, tz - sx * ox, 0, 0, 0, 1));
+  g.computeVertexNormals();
+  return g;
+}
 export function buildCar(cfg, liv, animateSlots = []) {
   // Jika sedang terbongkar (rakit manual), part baru ikut mulai dalam keadaan terbongkar
   const startEx = parts.some(p => p.exT === 1) ? 1 : 0;
@@ -35,6 +61,9 @@ export function buildCar(cfg, liv, animateSlots = []) {
 
   // ---- Sasis dari model 3D asli (STL hasil konversi Blender), jika tersedia
   const M = c.model && MODEL_GEO[c.model], MT = M && c.mount;
+  // Roda model 3D: posisi z_w = 3,06 (muka luar bearing) + 0,04 + inner (jarak muka dalam velg dari bidang tengahnya);
+  // sasis versi kode: +0,1 karena pelat dasarnya z +-3,18
+  const WM = P.wheel.model && MODEL_GEO[P.wheel.model], ZW = WM ? P.wheel.zw + (M ? 0 : 0.1) : W;
   if (M) {
     const plastic = () => new THREE.MeshPhysicalMaterial({ color:c.color, roughness:0.48, metalness:0, clearcoat:0.3, clearcoatRoughness:0.5 });
     const mpart = (name, key, material, explode) => part('chassis', name, explode, g => { g.position.y = R; g.add(mesh(M[key], material)); });
@@ -95,6 +124,8 @@ export function buildCar(cfg, liv, animateSlots = []) {
   if (c.motor === 'mid') {
     part('motor', `Dinamo ${P.motor.name}`, [0, 5, 0], g => {
       g.position.set(0, 2.4, 0);
+      // Model FA-130 PRO (kaleng 20 x 15 mm = 2,72 x 2,04) belum dipakai: sasis tengah versi kode terlalu sempit
+      // (baterai di z +-1,95 r 0,75, lantai y 1,28), kaleng asli akan menembus baterai atau lantai.
       motorBody(g, ROT_X);
       g.add(mesh(new THREE.CylinderGeometry(1.0, 1.0, 0.5, 40), mat(P.motor.cap, { roughness:0.35 }), [-1.45, 0, 0], ROT_X));
       g.add(mesh(new THREE.CylinderGeometry(0.92, 1.0, 0.3, 40), metal(), [1.35, 0, 0], ROT_X));
@@ -137,19 +168,33 @@ export function buildCar(cfg, liv, animateSlots = []) {
         // Gear di poros aslinya di dalam gear cover: pinion di poros dinamo, counter dua tingkat di porosnya,
         // spur di as belakang. Jarak antarporos tetap, jadi rasio diatur lewat pembagian counter kecil : spur.
         // Modul 0,5 mm = 0,068 satuan: kepala gigi 1 modul, kaki 1,25 modul, jumlah gigi = 2r / modul.
+        // Jumlah gigi bulat per pasangan; modul tiap pasangan disesuaikan sedikit (~0,5 mm) agar jumlah jari-jari
+        // pitch = jarak poros. Pinion 8 gigi; counter kecil : spur dipilih agar rasio total mendekati rasio gear.
         const [cx, cy] = MT.counter, Z = MT.gear;
-        const rp = 0.272, Rc = Math.hypot(cx - mx, cy + R - my) - rp, dcs = Math.hypot(AX * dir - cx, cy);
-        const rc = dcs / (1 + P.gear.ratio * rp / Rc), Rs = dcs - rc;
-        const gear = (r, [z, depth], material) => mesh(gearGeometry(Math.round(r / 0.034), r + 0.068, r - 0.085, depth), material, [0, 0, z]);
-        const pin = gear(rp, Z.pinion, metal(0xc77b3a, 0.3));
+        const pP = [mx, my], pC = [cx, cy + R], pS = [AX * dir, R];
+        const Dpc = Math.hypot(pC[0] - pP[0], pC[1] - pP[1]), Dcs = Math.hypot(pS[0] - pC[0], pS[1] - pC[1]);
+        const np = 8, T1 = Math.round(Dpc / 0.034), nb = T1 - np, m1 = 2 * Dpc / T1;
+        const T2 = Math.round(Dcs / 0.034), ns = Math.round(T2 / (1 + P.gear.ratio * np / nb)), nsp = T2 - ns, m2 = 2 * Dcs / T2;
+        const gear = (n, m, [z, depth], material) => mesh(gearGeometry(n, n * m / 2 + m, n * m / 2 - 1.25 * m, depth), material, [0, 0, z]);
+        // Fase gigi: gigi gear A tepat menghadap celah gear B di garis pusat (gigi ke-i gearGeometry berpusat di 0,35 langkah)
+        const meshAngle = (pa, angA, nA, pb, nB) => {
+          const phi = Math.atan2(pb[1] - pa[1], pb[0] - pa[0]), dA = (angA - phi) * nA / (2 * Math.PI) + 0.35;
+          return phi + Math.PI - (dA + 0.85) * 2 * Math.PI / nB;
+        };
+        const pin = gear(np, m1, Z.pinion, metal(0xc77b3a, 0.3));
         pin.position.set(mx, my, Z.pinion[0]);
         const cnt = new THREE.Group();
-        cnt.position.set(cx, cy + R, 0);
-        cnt.add(gear(Rc, Z.big, mat(0x2fa8e0)), gear(rc, Z.small, mat(0x2fa8e0)));
-        const spur = gear(Rs, Z.spur, mat(0xf2f2f2));
-        spur.position.set(AX * dir, R, Z.spur[0]);
+        cnt.position.set(pC[0], pC[1], 0);
+        cnt.rotation.z = meshAngle(pP, 0, np, pC, nb);
+        cnt.add(gear(nb, m1, Z.big, mat(0x2fa8e0)), gear(ns, m2, Z.small, mat(0x2fa8e0)));
+        const spur = gear(nsp, m2, Z.spur, mat(0xf2f2f2));
+        spur.position.set(pS[0], pS[1], Z.spur[0]);
+        spur.rotation.z = meshAngle(pC, cnt.rotation.z, ns, pS, nsp);
         g.add(pin, cnt, spur, mesh(new THREE.CylinderGeometry(0.1, 0.1, Z.shaft[1], 12), metal(), [cx, cy + R, Z.shaft[0]], ROT_Z));
-        spinners.push([pin, 'z', 3 * P.gear.ratio], [cnt, 'z', -3 * Rs / rc], [spur, 'z', 3]);
+        // Propeller shaft (model axlePropeller) sengaja belum dipasang: di Super-1 tidak ada crown gear / counter yang
+        // sejajar dengannya, dan di kanal tengah (y -1,05 / -0,62 dari as) ia tetap menabrak sasis 0,2-0,56 mm dan dinamo.
+        // Kecepatan diturunkan dari jumlah gigi, jadi fase tetap terkunci selama berputar
+        spinners.push([pin, 'z', 3 * nsp * nb / (ns * np)], [cnt, 'z', -3 * nsp / ns], [spur, 'z', 3]);
         return;
       }
       g.position.set(0, 0, 2.35);
@@ -165,9 +210,13 @@ export function buildCar(cfg, liv, animateSlots = []) {
   for (const [x, nm] of [[AX, 'As Depan'], [-AX, 'As Belakang']]) {
     part('chassis', nm, [x > 0 ? 2 : -2, -1.5, 0], g => {
       g.position.set(x, R, 0);
-      const rod = mesh(new THREE.CylinderGeometry(0.11, 0.11, 2 * W + 1.4, 12), metal(), [0, 0, 0], ROT_Z);
+      // As model (r 0,136, y ±4,349) dipanjang/pendekkan: setengah panjang = clamp(4,349; muka hub + 0,64; ujung lubang velg - 0,06)
+      const AM = MODEL_GEO.axleWheel?.axle;
+      const half = WM ? Math.min(Math.max(4.349, ZW - P.wheel.inner + 0.64), ZW + P.wheel.hole - 0.06) : W + 0.7;
+      const rod = AM ? mesh(AM, metal(), [0, 0, 0], ROT_Z) : mesh(new THREE.CylinderGeometry(0.11, 0.11, 2 * half, 12), metal(), [0, 0, 0], ROT_Z);
+      if (AM) rod.scale.y = half / 4.349;
       g.add(rod);
-      for (const z of [-2.7, 2.7]) g.add(mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.3, 20), metal(0x8d939c), [0, 0, z], ROT_Z));
+      if (!M) for (const z of [-2.7, 2.7]) g.add(mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.3, 20), metal(0x8d939c), [0, 0, z], ROT_Z));
       spinners.push([rod, 'y', 3]);
     });
   }
@@ -184,6 +233,23 @@ export function buildCar(cfg, liv, animateSlots = []) {
       g.position.set(MT.battery[0], MT.battery[1] + R, 0);
     }
     const lab = new THREE.MeshStandardMaterial({ map:batteryLabel(P.battery.id), roughness:0.35, metalness:0.15 });
+    const BA = MODEL_GEO.batteryAa;
+    if (MT && BA) {
+      // Model AA (badan r 0,965 + kutub, x -3,384...3,52) dipusatkan di bay: celah 0,214 di kedua ujung untuk terminal.
+      // Baterai kedua dibalik (seri); label berupa selongsong tipis di atas badan model
+      const bb = BA.terminals.boundingBox, off = (bb.min.x + bb.max.x) / 2;
+      zs.forEach((z, i) => {
+        const b = new THREE.Group();
+        b.position.set(i ? off : -off, 0, z);
+        b.rotation.y = i ? Math.PI : 0;
+        b.add(mesh(BA.body, mat(0x202226, { roughness:0.5 })), mesh(BA.terminals, metal(0xc9ced6, 0.25)));
+        const cg = new THREE.CylinderGeometry(0.972, 0.972, 5.9, 40, 1, true);
+        if (i) cg.rotateY(0.6);
+        b.add(mesh(cg, lab, [0, 0, 0], ROT_X));
+        g.add(b);
+      });
+      return;
+    }
     for (const z of zs) {
       // Label baterai kedua diputar di sumbunya sendiri (geometri), bukan seluruh baterai
       const cg = new THREE.CylinderGeometry(br, br, bl, 40);
@@ -194,6 +260,17 @@ export function buildCar(cfg, liv, animateSlots = []) {
     }
   });
 
+  // Terminal baterai Super-1: pegas + plat kontak di depan bay, jembatan seri di belakang, dipipihkan agar muat di
+  // celah 0,214 antara ujung baterai (x +-3,452 dari pusat bay) dan dinding bay
+  const TM = MODEL_GEO.terminals;
+  if (MT && TM && MODEL_GEO.batteryAa) part('chassis', 'Terminal Baterai', [0, 4.5, 0], g => {
+    g.position.set(MT.battery[0], MT.battery[1] + R, 0);
+    const tm = metal(0xd8c48a, 0.3), e = 3.462, sf = 0.15 / 0.45, sr = 0.18 / 0.77;
+    g.add(mesh(remap(TM.Terminal1, [0.85, sf, 0.85], [e + 3.32 * sf, 0, 0], [3.3, 1.1]), tm));
+    g.add(mesh(remap(TM.Terminal_B1, [0.85, sf, 0.85], [e + 3.32 * sf, 0, 0], [3.3, 1.1]), tm));
+    g.add(mesh(remap(TM.Terminal_C1, [0.85, sr, 0.85], [-e + 10.49 * sr, 0, 0], [3.3, 1.1]), tm));
+  });
+
   if (!M) part('chassis', 'Saklar', [0, 2, -5], g => {
     g.position.set(-1.2 * dir, 1.65, -3.25);
     g.add(rbox(1.7, 0.7, 0.4, 0.12, mat(0x1d1f23)));
@@ -201,11 +278,24 @@ export function buildCar(cfg, liv, animateSlots = []) {
   });
 
   // ---- Roda: ban berprofil + velg berjari-jari
-  for (const x of [AX, -AX]) for (const z of [W, -W]) {
+  for (const x of [AX, -AX]) for (const z of [ZW, -ZW]) {
     const left = z > 0;
     part('wheel', `Roda ${x > 0 ? 'Depan' : 'Belakang'} ${left ? 'Kiri' : 'Kanan'}`, [0, 0, left ? 4 : -4], g => {
       g.position.set(x, R, z);
       const w = new THREE.Group();
+      g.add(w);
+      wheelSpinners.push(w);
+      if (WM) {
+        // Velg + ban model (sumbu Y model, sisi hub di -y): diputar ke sumbu z mobil dengan hub menghadap sasis;
+        // roda kanan dicerminkan. Skala radial membuat jari-jari ban = r katalog
+        const wp = P.wheel, rim = wp.model === 'wheel6Spoke' ? boredRim(WM.rim, 0.145 / wp.sr) : WM.rim;
+        for (const [geo, m] of [[WM.tire, mat(0x141414, { roughness:0.92 })], [rim, mat(liv.rim, { roughness:0.3 })]]) {
+          const o = mesh(geo, m, [0, 0, 0], ROT_Z);
+          o.scale.set(wp.sr, left ? wp.sw : -wp.sw, wp.sr);
+          w.add(o);
+        }
+        return;
+      }
       const s = left ? 1 : -1, tw = P.wheel.tw, ri = P.wheel.rim, hw = tw / 2;
       const tire = lathe([[ri, -hw], [R - 0.3, -hw], [R - 0.06, -hw + 0.12], [R, -hw + 0.35], [R, hw - 0.35], [R - 0.06, hw - 0.12], [R - 0.3, hw], [ri, hw]], 56);
       w.add(mesh(tire, mat(0x141414, { roughness:0.92 }), [0, 0, 0], ROT_Z));
@@ -224,54 +314,100 @@ export function buildCar(cfg, liv, animateSlots = []) {
       w.add(mesh(new THREE.CylinderGeometry(ri, ri, tw - 0.1, 40, 1, true), rimMat, [0, 0, 0], ROT_Z));
       w.add(mesh(new THREE.CylinderGeometry(ri - 0.05, ri - 0.05, 0.1, 40), mat(0x1a1a1a), [0, 0, -0.1 * s], ROT_Z));
       w.add(mesh(new THREE.CylinderGeometry(0.34, 0.28, 0.35, 24), metal(), [0, 0, (hw - 0.05) * s], ROT_Z));
-      g.add(w);
-      wheelSpinners.push(w);
     });
   }
 
   // ---- Bumper / plate + roller
   const plate = P.plate, rol = P.roller;
-  // Titik pasang roller: lubang roller terukur di bumper depan sasis dan bumper belakang model 3D
-  // (roller digeser 0,35 ke luar dari x ujung), atau posisi tetap versi kode
-  const ends = MT ? MT.rollers.map(([x, z]) => ({ x:x - Math.sign(x) * 0.35, z, y:R + 0.35, front:x > 0 }))
-    : [8.7, -8.7].map(x => ({ x, z:5.05 + (rol.r - 0.65) * 0.8, y:2.15, front:x > 0 }));
+  const RM = rol.model && MODEL_GEO[rol.model]?.roller;
+  const PL = MT && MT.plate && plate.id !== 'stock' && MODEL_GEO.plateFrpFront && MODEL_GEO.plateFrpRear ? MT.plate : null;
+  // Titik pasang roller (x, ±z, alas y tempat roller duduk):
+  //  - Super-1 bumper bawaan: lubang terukur di bumper depan sasis / bumper belakang
+  //  - Super-1 + plate FRP/karbon: lubang plate model untuk jenis roller ini, roller duduk di atas plate
+  //  - sasis versi kode: posisi tetap di atas bumper (1,75) atau plate (2,04)
+  const ends = PL ? ['front', 'rear'].map(k => { const q = PL[k], [hx, hz] = q.holes[rol.id]; return { x:hx, z:hz, bottom:R + q.y + 0.204, front:k === 'front', pl:q }; })
+    : MT ? MT.rollers.map(([x, z], i) => ({ x, z, bottom:R + MT.rollerY[i], front:x > 0 }))
+    : [8.7, -8.7].map(x => ({ x:x + Math.sign(x) * 0.35, z:5.05 + (rol.r - 0.65) * 0.8, bottom:plate.id === 'stock' ? 1.75 : 2.04, front:x > 0 }));
   for (const end of ends) {
-    const { x, front } = end, rollerZ = end.z;
+    const { front } = end, x = front ? 8.7 : -8.7, rollerZ = end.z;
     if (M && plate.id === 'stock') { addRollers(end); continue; }
     part('plate', `${plate.id === 'stock' ? 'Bumper' : plate.name} ${front ? 'Depan' : 'Belakang'}`, [front ? 4 : -4, 0, 0], g => {
-      // Pada sasis model, plate dipusatkan di bawah roller agar tidak menjorok ke ban
-      g.position.set(M ? x + (front ? 0.35 : -0.35) : x, M ? end.y - 0.65 : 1.5, 0);
-      if (!M) {
-        g.add(rbox(1.4, 0.5, 10.6, 0.2, mat(c.color, { roughness:0.55 })));
-        g.add(rbox(0.8, 0.9, 1.6, 0.2, mat(c.color), [front ? -0.7 : 0.7, 0.25, 0]));
+      const pm = plate.id === 'frp' ? mat(0x9aa892, { roughness:0.6 }) : mat(0x0e0e0f, { roughness:0.15, metalness:0.6 });
+      if (PL) {
+        // Plate model (tebal 0,204) duduk di permukaan bumper; asal model di (q.x, tengah tebal)
+        const q = end.pl;
+        g.position.set(q.x, R + q.y + 0.102, 0);
+        const o = mesh(front ? MODEL_GEO.plateFrpFront.plate_front : MODEL_GEO.plateFrpRear.plate_rear, pm);
+        o.quaternion.copy(PLATE_Q);
+        o.scale.x = q.sx;
+        g.add(o);
+        for (const [sx, sz] of q.screws || []) for (const zz of [sz, -sz]) g.add(screw([sx - q.x, 0.152, zz]));
+        return;
       }
+      g.position.set(x, 1.5, 0);
+      g.add(rbox(1.4, 0.5, 10.6, 0.2, mat(c.color, { roughness:0.55 })));
+      g.add(rbox(0.8, 0.9, 1.6, 0.2, mat(c.color), [front ? -0.7 : 0.7, 0.25, 0]));
       if (plate.id !== 'stock') {
-        const pm = plate.id === 'frp' ? mat(0x9aa892, { roughness:0.6 }) : mat(0x0e0e0f, { roughness:0.15, metalness:0.6 });
-        const pd = M ? 1.6 : 2.6;
+        const pd = 2.6;
         const ps = roundRect(new THREE.Shape(), -pd / 2, -(rollerZ + 0.6), pd, (rollerZ + 0.6) * 2, 0.5);
         for (const zz of [-2.5, 0, 2.5]) { const h = new THREE.Path(); h.absarc(0, zz, 0.3, 0, Math.PI * 2, true); ps.holes.push(h); }
         const pg = new THREE.ExtrudeGeometry(ps, { depth:0.14, bevelEnabled:false });
         pg.rotateX(-Math.PI / 2);
-        g.add(mesh(pg, pm, [M ? (front ? 0.15 : -0.15) : (front ? 0.3 : -0.3), 0.4, 0]));
+        g.add(mesh(pg, pm, [front ? 0.3 : -0.3, 0.4, 0]));
         for (const zz of [-2.5, 2.5]) g.add(screw([front ? 0.3 : -0.3, 0.6, zz]));
       }
     });
     addRollers(end);
   }
-  function addRollers({ x, z:rollerZ, y, front }) {
+  function addRollers({ x, z:rollerZ, bottom, front }) {
     for (const z of [rollerZ, -rollerZ]) {
       part('roller', `Roller ${rol.name} ${front ? 'Depan' : 'Belakang'} ${z > 0 ? 'Kiri' : 'Kanan'}`, [front ? 6 : -6, 1.5, z > 0 ? 1.5 : -1.5], g => {
-        g.position.set(x + (front ? 0.35 : -0.35), y, z);
-        const r = rol.r;
-        const prof = lathe([[0.16, -0.36], [r, -0.36], [r, -0.26], [r - 0.08, -0.18], [r - 0.08, 0.18], [r, 0.26], [r, 0.36], [0.16, 0.36]], 40);
         const rm = rol.metal ? mat(0x2a63d6, { metalness:0.85, roughness:0.28 }) : mat(0xf4f4f4, { roughness:0.4 });
-        const rr = mesh(prof, rm);
-        g.add(rr, mesh(new THREE.CylinderGeometry(0.17, 0.17, 1.3, 12), metal()), mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.12, 6), metal(0xb8bec8), [0, 0.68, 0]));
+        const rr = new THREE.Group();
+        let ht = 0.36;
+        if (RM) {
+          // Roller model: sumbu z model -> tegak; 9 mm = model 13 mm dikecilkan radial (0,611 / 0,883)
+          ht = RM.boundingBox.max.z;
+          const o = mesh(RM, rm, [0, 0, 0], [-Math.PI / 2, 0, 0]);
+          o.scale.set(rol.ms, rol.ms, 1);
+          rr.add(o);
+        } else {
+          const r = rol.r;
+          rr.add(mesh(lathe([[0.16, -0.36], [r, -0.36], [r, -0.26], [r - 0.08, -0.18], [r - 0.08, 0.18], [r, 0.26], [r, 0.36], [0.16, 0.36]], 40), rm));
+        }
+        g.position.set(x, bottom + ht + 0.01, z);
+        // Baut roller r 0,1 (lubang roller 0,136): pada sasis model menembus lubang plate/bumper 0,25 ke bawah,
+        // pada sasis versi kode (tanpa lubang) berhenti di permukaan. Mur di atas
+        const dn = M ? 0.25 : 0;
+        g.add(rr, mesh(new THREE.CylinderGeometry(0.1, 0.1, 2 * ht + 0.11 + dn, 12), metal(), [0, (0.09 - dn) / 2, 0]),
+          mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.1, 6), metal(0xb8bec8), [0, ht + 0.06, 0]));
         spinners.push([rr, 'y', 6]);
       });
     }
   }
 
+  // ---- Aksesori: mass damper menggantung di bawah plate belakang, sliding spoiler di atas bumper belakang
+  const X = P.extra, rearEnd = ends.find(e => !e.front);
+  const DM = MODEL_GEO.massDamper;
+  if (X.damper && plate.id !== 'stock' && DM) {
+    // Lubang plate yang tidak dipakai roller: lubang 9 mm, atau lubang 13 mm jika roller 9 mm.
+    // Kerah tiang tepat di bawah plate; tiang (z model, turun sampai -2,2) menghadap bawah.
+    const hz = DM.damper_pole.boundingBox.max.z;
+    const [dx, dz] = PL ? PL.rear.holes[rol.id === 'a9' ? 'a13' : 'a9'] : [-9.85, rearEnd.z - 1.0];
+    const top = PL ? R + PL.rear.y : 1.9, k = PL ? 1 : Math.min(1, (top - 0.15) / (hz + 2.2));
+    part('extra', 'Mass Damper Belakang', [-5, -2, 0], g => {
+      g.position.set(dx, top, 0);
+      const wm = metal(0xc9a34a, 0.3), pm2 = metal(0xb8bec8, 0.3);
+      for (const z of [dz, -dz]) {
+        const d = new THREE.Group();
+        d.position.set(0, -hz * k, z);
+        d.rotation.x = -Math.PI / 2;
+        d.scale.setScalar(k);
+        d.add(mesh(DM.damper_pole, pm2), mesh(DM.damper_weight, wm));
+        g.add(d);
+      }
+    });
+  }
   // ---- Body gabungan + livery
   const B = P.body;
   const BM = B.model && MODEL_GEO[B.model];
@@ -344,9 +480,36 @@ export function buildCar(cfg, liv, animateSlots = []) {
     }
   });
 
+  // Sliding spoiler: sayap (model x = lebar, tiang di y 0...1,22, kaki tiang di z model -0,65...0,44) dibalik 180 derajat
+  // di sumbu x (tiang ke bawah) lalu lebarnya diputar ke z mobil. Dipasang di dek belakang body: tepi belakang sayap
+  // rata dengan ujung body, kaki tiang di titik tertinggi permukaan body di bawahnya.
+  const SM = MODEL_GEO.slidingSpoiler?.sliding_spoiler;
+  if (X.spoiler && SM) {
+    car.updateMatrixWorld(true);
+    const inv = new THREE.Matrix4().copy(car.matrixWorld).invert(), m4 = new THREE.Matrix4(), v = new THREE.Vector3();
+    const pts = [];
+    for (const p of parts) if (p.slot === 'body') for (const o of p.meshes) {
+      m4.multiplyMatrices(inv, o.matrixWorld);
+      const a = o.geometry.attributes.position;
+      for (let i = 0; i < a.count; i += 1) { v.fromBufferAttribute(a, i).applyMatrix4(m4); if (Math.abs(v.z) < 3.4) pts.push(v.x, v.y, Math.abs(v.z)); }
+    }
+    let minX = Infinity;
+    for (let i = 0; i < pts.length; i += 3) minX = Math.min(minX, pts[i]);
+    // ...tetapi tepi depan sayap tetap di belakang roda belakang (ujung sayap turun sampai kaki tiang)
+    const sb = SM.boundingBox, cx = Math.min(minX + sb.max.z + 0.3, -AX - R - sb.max.z - 0.05);
+    let top = MT ? R + 0.77 : 1.75;
+    for (let i = 0; i < pts.length; i += 3) if (pts[i] > cx - 0.5 && pts[i] < cx + 0.7 && pts[i + 2] > 2.3 && pts[i + 2] < 3.1) top = Math.max(top, pts[i + 1]);
+    part('extra', 'Sliding Spoiler', [-5, 3, 0], g => {
+      g.position.set(cx, top + 0.06 + sb.max.y, 0); // +0,06: dek body miring di bawah kaki tiang
+      const o = mesh(SM, mat(liv.s, { roughness:0.3 }));
+      o.rotation.set(Math.PI, Math.PI / 2, 0, 'YXZ');
+      g.add(o);
+    });
+  }
+
   const bad = new Set(check(cfg).filter(r => r.level === 'error').flatMap(r => r.slots));
   parts.forEach(p => { if (bad.has(p.slot)) p.meshes.forEach(m => { if (m.material.emissive) { m.material = m.material.clone(); m.material.emissive.setHex(0x660000); m.userData.bad = true; } }); });
   state.selected = null;
   document.getElementById('info').style.display = 'none';
 }
-export const ORDER = ['chassis', 'motor', 'gear', 'battery', 'wheel', 'plate', 'roller', 'body'];
+export const ORDER = ['chassis', 'motor', 'gear', 'battery', 'wheel', 'plate', 'roller', 'extra', 'body'];

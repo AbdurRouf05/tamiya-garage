@@ -8,6 +8,10 @@ const RULES = [
     `Gear ${g.ratio}:1 tidak tersedia untuk sasis double shaft seperti ${c.name}.` },
   { slots:['roller','plate'], level:'error', test:({roller:r, plate:p}) => r.needsPlate && p.id === 'stock' &&
     'Roller 19 mm tidak muat di stay plastik bawaan. Pasang Plate FRP atau Karbon.' },
+  { slots:['extra','plate'], level:'error', test:({extra:e, plate:p}) => e.damper && p.id === 'stock' &&
+    'Mass damper butuh lubang di plate FRP atau Karbon. Bumper plastik bawaan tidak punya dudukannya.' },
+  { slots:['extra','body'], level:'warn', test:({extra:e, body:b}) => e.spoiler && b.id.startsWith('wingModel') &&
+    'Body ini sudah punya sayap lebar sendiri; sliding spoiler akan menempel di sayap itu.' },
   { slots:['body','chassis'], level:'error', test:({body:b, chassis:c}) => !b.mounts.includes(c.motor) &&
     `${b.name} tidak punya dudukan untuk sasis dinamo ${MOTOR_POS[c.motor]} (${c.name}).` },
   { slots:['wheel','body'], level:'warn', test:({wheel:w, body:b}) => w.id === 'large' && b.low &&

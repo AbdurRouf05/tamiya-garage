@@ -1,0 +1,10 @@
+const { THREE, MODEL_GEO:G } = window.__g;
+const rc = new THREE.Raycaster(), out = [];
+const mk = g => { const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({side:THREE.DoubleSide})); m.updateMatrixWorld(); return m; };
+const S = mk(G.super1.sasis), RB = mk(G.super1.rear_bumper);
+const top = (m, x, z) => { rc.set(new THREE.Vector3(x, 5, z), new THREE.Vector3(0, -1, 0)); const h = rc.intersectObject(m); return h.length ? h[0].point.y.toFixed(2) + '/' + h[h.length-1].point.y.toFixed(2) : '  --   '; };
+out.push('FRONT sasis top/bottom; cols z=0,1,2,3,4,4.7,5.2,6,6.5');
+for (let x = 7.0; x <= 9.45; x += 0.15) out.push(x.toFixed(2) + ' ' + [0,1,2,3,4,4.7,5.2,6,6.5].map(z => top(S, x, z).padStart(11)).join(''));
+out.push('REAR bumper');
+for (let x = -11; x <= -6.5; x += 0.2) out.push(x.toFixed(2) + ' ' + [0,1,2,3,3.14,4,4.7,5.2,6,6.5].map(z => (top(RB, x, z) + '|' + top(S, x, z)).padStart(22)).join(''));
+return out.join('\n');

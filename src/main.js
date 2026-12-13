@@ -7,7 +7,7 @@ import { toast } from './ui/toast.js';
 import { state } from './state.js';
 import { renderer, scene, camera, controls } from './core/scene.js';
 import { MODEL_GEO, loadModels } from './core/models.js';
-import './world/garage.js';
+import { addDisplayModels } from './world/garage.js';
 import './world/studio.js';
 import './world/track.js';
 import { car, parts, buildCar, ORDER } from './car/build.js';
@@ -33,5 +33,5 @@ renderPanel();
 frame();
 // Model 3D detail dimuat di belakang; setelah siap, mobil dirakit ulang memakai model itu
 loadModels()
-  .then(() => { buildCar(state.config, state.livery, []); renderPanel(); })
+  .then(() => { buildCar(state.config, state.livery, []); renderPanel(); addDisplayModels(MODEL_GEO); })
   .catch(err => { console.error(err); toast('Model 3D detail gagal dimuat (perlu internet untuk dekoder Draco). Memakai versi kode.'); });

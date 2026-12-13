@@ -137,3 +137,17 @@ function paintCan(color, code, pos) {
 // Ban cadangan dan sekrup di atas cutting mat
 for (const [x, z] of [[19, 13], [22.6, 15]]) tools.add(mesh(lathe([[1.0, -0.7], [1.5, -0.7], [1.75, -0.4], [1.75, 0.4], [1.5, 0.7], [1.0, 0.7]], 40), mat(0x141414, { roughness:0.9 }), [x, 1.0, z]));
 for (let i = 0; i < 6; i++) tools.add(screw([16 + i * 1.1, 0.35, 18.5 + (i % 2) * 0.6]));
+
+// Pajangan: sasis RC Tamiya TT-01 (model rcTt01) di pojok cutting mat. Hanya dekorasi studio, bukan part mobil.
+export function addDisplayModels(G) {
+  const T = G.rcTt01;
+  if (!T) return;
+  const look = { drivetrain:metal(0x9aa0aa, 0.3), suspension:mat(0x26272b, { roughness:0.55 }), electronics:mat(0x2f6fd6, { roughness:0.4 }),
+    sasis:mat(0x1b1c20, { roughness:0.6 }), body_posts:mat(0xd9d9d9, { roughness:0.4 }), tires:mat(0x141414, { roughness:0.92 }), rims:mat(0xf2f2f2, { roughness:0.3 }) };
+  const g = new THREE.Group(), box = new THREE.Box3();
+  for (const k in T) { g.add(mesh(T[k], look[k] || mat(0x8a8f98))); box.union(T[k].boundingBox); }
+  const c = box.getCenter(new THREE.Vector3());
+  g.position.set(-18 - c.x, 0.3 - box.min.y, -13 - c.z);
+  tools.add(g);
+  return g;
+}

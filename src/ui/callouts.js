@@ -10,7 +10,7 @@ import { car, parts } from '../car/build.js';
 
 const tmp = new THREE.Vector3(), box = new THREE.Box3();
 
-const SLOT_NAME = { chassis:'Sasis', motor:'Dinamo', gear:'Gear', battery:'Baterai', wheel:'Roda ×4', roller:'Roller ×4', plate:'Bumper / Plate', body:'Body' };
+const SLOT_NAME = { chassis:'Sasis', motor:'Dinamo', gear:'Gear', battery:'Baterai', extra:'Aksesori', wheel:'Roda ×4', roller:'Roller ×4', plate:'Bumper / Plate', body:'Body' };
 const svgEl = document.getElementById('callouts');
 const notes = {};
 for (const k of SLOT_KEYS) { const d = document.createElement('div'); d.className = 'note'; document.body.appendChild(d); notes[k] = d; }
@@ -40,7 +40,7 @@ export function updateCallouts(e) {
       const d = tmp.distanceTo(camera.position);
       if (d < bd) { bd = d; anchorV.copy(tmp); }
     }
-    if (bd === Infinity) continue;
+    if (bd === Infinity) { notes[k].style.opacity = 0; continue; } // slot tanpa part (mis. Aksesori: tanpa)
     const [x, y] = toScreen(anchorV);
     items.push({ k, x, y });
   }
